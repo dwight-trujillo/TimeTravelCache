@@ -1,0 +1,68 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>TimeTravelCache – Audit Log</title>
+    <style>
+        * { box-sizing: border-box; }
+        body { font-family: monospace; background: #1e1e2f; color: #eee; padding: 2rem; }
+        table { width: 100%; border-collapse: collapse; background: #2d2d3f; border-radius: 8px; overflow: hidden; }
+        th, td { border: 1px solid #444; padding: 12px; text-align: left; }
+        th { background: #3a3a4e; }
+        button { background: #6c5ce7; color: white; border: none; padding: 4px 12px; border-radius: 4px; cursor: pointer; }
+        button:hover { background: #5a4bcf; }
+        .key-header { margin-top: 2rem; background: #4a4a62; padding: 8px; border-radius: 6px; }
+    </style>
+</head>
+<body>
+    <h1>📋 TimeTravelCache – Audit Log</h1>
+    <div id="keysContainer"></div>
+    <script>
+        const keys = ['temperature', 'pressure', 'user_preferences'];
+        async function loadAllKeys() {
+            const container = document.getElementById('keysContainer');
+            container.innerHTML = '';
+            for (const key of keys) {
+                const historyRes = await fetch(`api/history.php?key=${encodeURIComponent(key)}`);
+                const data = await historyRes.json();
+                const history = data.history || [];
+                const card = document.createElement('div');
+                card.className = 'key-card';
+                card.innerHTML = `
+                    <div class="key-header">🔑 ${key}</div>
+                    <table>
+                        <thead><tr><th>Index</th><th>Value</th><th>Timestamp</th><th>Action</th></tr></thead>
+                        <tbody>
+                            ${history.map((entry, idx) => `
+                                <tr>
+                                    <td>${idx}</td>
+                                    <td><code>${entry.value === null ? 'null' : entry.value}</code></td>
+                                    <td>${new Date(entry.timestamp * 1000).toISOString()}</td>
+                                    <td><button data-key="${key}" data-index="${idx}">Revert to this</button></td>
+                                </tr>
+                            `).join('')}
+                            ${history.length === 0 ? '<tr><td colspan="4">No history yet.</td></tr>' : ''}
+                        </tbody>
+                    </table>
+                    <hr>
+                `;
+                container.appendChild(card);
+            }
+            document.querySelectorAll('button[data-key]').forEach(btn => {
+                btn.addEventListener('click', async (e) => {
+                    const key = btn.getAttribute('data-key');
+                    const index = parseInt(btn.getAttribute('data-index'));
+                    await fetch('api/revertToIndex.php', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ key, index })
+                    });
+                    loadAllKeys();
+                });
+            });
+        }
+        loadAllKeys();
+        setInterval(loadAllKeys, 10000);
+    </script>
+</body>
+</html>

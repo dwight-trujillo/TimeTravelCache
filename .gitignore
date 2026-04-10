@@ -1,0 +1,19 @@
+﻿# Composer (if ever used)
+/vendor/
+composer.lock
+
+# IDE files
+.idea/
+.vscode/
+*.sublime-*
+
+# OS junk
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+
+# Local configuration
+.env
+config.local.php

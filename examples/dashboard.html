@@ -1,0 +1,68 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>TimeTravelCache Demo – Dashboard</title>
+    <style>
+        body { font-family: Arial, sans-serif; max-width: 800px; margin: 2rem auto; padding: 1rem; }
+        .card { border: 1px solid #ccc; border-radius: 8px; padding: 1rem; margin-bottom: 1.5rem; }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
+        th { background-color: #f2f2f2; }
+        button, input[type="submit"] { background: #007bff; color: white; border: none; padding: 6px 12px; border-radius: 4px; cursor: pointer; }
+        button:hover { background: #0056b3; }
+    </style>
+</head>
+<body>
+    <h1>⏱️ TimeTravelCache – Dashboard</h1>
+    <div class="card">
+        <h2>Update Value</h2>
+        <form action="api/set.php" method="POST">
+            <label>Key: <input type="text" name="key" value="temperature" required></label><br><br>
+            <label>Value: <input type="text" name="value" value="22"></label><br><br>
+            <input type="submit" value="Store">
+        </form>
+    </div>
+    <div class="card">
+        <h2>Current Value</h2>
+        <div id="currentValue">Loading...</div>
+        <button onclick="fetchCurrent()">Refresh</button>
+    </div>
+    <div class="card">
+        <h2>Full History</h2>
+        <table id="historyTable">
+            <thead><tr><th>Index</th><th>Value</th><th>Timestamp</th></tr></thead>
+            <tbody></tbody>
+        </table>
+        <button onclick="fetchHistory()">Refresh History</button>
+    </div>
+    <script>
+        const key = 'temperature';
+        async function fetchCurrent() {
+            const res = await fetch(`api/get.php?key=${encodeURIComponent(key)}`);
+            const data = await res.json();
+            document.getElementById('currentValue').innerText = data.value ?? '(null)';
+        }
+        async function fetchHistory() {
+            const res = await fetch(`api/history.php?key=${encodeURIComponent(key)}`);
+            const data = await res.json();
+            const tbody = document.querySelector('#historyTable tbody');
+            tbody.innerHTML = '';
+            if (data.history && data.history.length) {
+                data.history.forEach((entry, idx) => {
+                    const row = `<tr>
+                        <td>${idx}</td>
+                        <td>${entry.value === null ? 'null' : entry.value}</td>
+                        <td>${new Date(entry.timestamp * 1000).toLocaleString()}</td>
+                    </tr>`;
+                    tbody.insertAdjacentHTML('beforeend', row);
+                });
+            } else {
+                tbody.innerHTML = '<tr><td colspan="3">No history for this key.</td></tr>';
+            }
+        }
+        fetchCurrent();
+        fetchHistory();
+    </script>
+</body>
+</html>

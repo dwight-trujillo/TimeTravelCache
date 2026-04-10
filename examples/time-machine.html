@@ -1,0 +1,89 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>TimeTravelCache – Time Machine Controls</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; max-width: 900px; margin: 2rem auto; padding: 1rem; background: #f5f5f5; }
+        .container { background: white; border-radius: 12px; padding: 1.5rem; box-shadow: 0 2px 8px rgba(0,0,0,0.1); margin-bottom: 1.5rem; }
+        .value-badge { font-size: 2rem; font-weight: bold; background: #e9ecef; display: inline-block; padding: 0.5rem 1rem; border-radius: 20px; }
+        button { background: #28a745; color: white; border: none; padding: 8px 16px; border-radius: 6px; cursor: pointer; margin-right: 8px; }
+        button.danger { background: #dc3545; }
+        button.warning { background: #ffc107; color: black; }
+        input[type="number"] { padding: 6px; width: 80px; }
+    </style>
+</head>
+<body>
+    <h1>🕰️ TimeTravelCache – Time Machine</h1>
+    <div class="container">
+        <h2>Key: <span id="keyName">sensor_data</span></h2>
+        <p>Current value: <span id="currentValue" class="value-badge">—</span></p>
+        <p>History entries: <span id="historyCount">0</span></p>
+    </div>
+    <div class="container">
+        <h3>📜 Navigate History by Index</h3>
+        <label>Index (0 = oldest, -1 = newest): <input type="number" id="indexInput" value="-1" step="1"></label>
+        <button id="goToIndexBtn">Go to value</button>
+        <p>Value at that index: <strong id="indexValue">—</strong></p>
+        <button id="revertIndexBtn">Revert to this index</button>
+    </div>
+    <div class="container">
+        <h3>⏳ Prune Old History</h3>
+        <label>Keep entries newer than (Unix timestamp): <input type="number" id="pruneTimestamp" placeholder="e.g., current time - 3600"></label>
+        <button id="pruneBtn" class="warning">Clear older entries</button>
+        <p id="pruneResult"></p>
+    </div>
+    <div class="container">
+        <h3>⚙️ Reset / Clear</h3>
+        <button id="clearKeyBtn" class="danger">Clear this key entirely</button>
+    </div>
+    <script>
+        const key = 'sensor_data';
+        async function apiCall(endpoint, options = {}) {
+            const res = await fetch(`api/${endpoint}`, options);
+            return res.json();
+        }
+        async function refreshAll() {
+            const current = await apiCall(`get.php?key=${encodeURIComponent(key)}`);
+            document.getElementById('currentValue').innerText = current.value ?? '(null)';
+            const hist = await apiCall(`history.php?key=${encodeURIComponent(key)}`);
+            const count = hist.history ? hist.history.length : 0;
+            document.getElementById('historyCount').innerText = count;
+        }
+        document.getElementById('goToIndexBtn').onclick = async () => {
+            const idx = document.getElementById('indexInput').value;
+            const res = await apiCall(`getByIndex.php?key=${encodeURIComponent(key)}&index=${idx}`);
+            document.getElementById('indexValue').innerText = (res.value === null ? 'null' : res.value) ?? '(not found)';
+        };
+        document.getElementById('revertIndexBtn').onclick = async () => {
+            const idx = document.getElementById('indexInput').value;
+            await apiCall(`revertToIndex.php`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ key, index: parseInt(idx) })
+            });
+            refreshAll();
+        };
+        document.getElementById('pruneBtn').onclick = async () => {
+            const ts = document.getElementById('pruneTimestamp').value;
+            if (!ts) return;
+            const res = await apiCall(`prune.php`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ key, beforeTimestamp: parseInt(ts) })
+            });
+            document.getElementById('pruneResult').innerText = `Removed ${res.removed} entries.`;
+            refreshAll();
+        };
+        document.getElementById('clearKeyBtn').onclick = async () => {
+            await apiCall(`clear.php`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ key })
+            });
+            refreshAll();
+        };
+        refreshAll();
+    </script>
+</body>
+</html>
